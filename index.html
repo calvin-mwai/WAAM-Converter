@@ -1,0 +1,850 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WAAM G-Code Converter</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Barlow:wght@300;400;600;700&display=swap');
+
+  :root {
+    --bg:        #0d0f14;
+    --panel:     #13161e;
+    --border:    #1e2330;
+    --accent:    #f97316;
+    --accent2:   #fb923c;
+    --dim:       #3a4055;
+    --text:      #cdd6f4;
+    --muted:     #6c7a9c;
+    --green:     #a6e3a1;
+    --red:       #f38ba8;
+    --mono:      'Share Tech Mono', monospace;
+    --sans:      'Barlow', sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ── Header ── */
+  header {
+    border-bottom: 1px solid var(--border);
+    padding: 18px 36px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    background: var(--panel);
+  }
+
+  .logo-mark {
+    width: 38px; height: 38px;
+    background: var(--accent);
+    clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .logo-mark span {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: #000;
+    font-weight: bold;
+    letter-spacing: -1px;
+  }
+
+  header h1 {
+    font-size: 1.1rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  header p {
+    font-size: 0.78rem;
+    color: var(--muted);
+    letter-spacing: 0.04em;
+  }
+
+  /* ── Main layout ── */
+  main {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 340px 1fr;
+    gap: 0;
+  }
+
+  /* ── Left panel ── */
+  .sidebar {
+    background: var(--panel);
+    border-right: 1px solid var(--border);
+    padding: 28px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+    overflow-y: auto;
+  }
+
+  .section-label {
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    color: var(--accent);
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .section-label::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  /* Drop zone */
+  .dropzone {
+    border: 1.5px dashed var(--dim);
+    border-radius: 6px;
+    padding: 32px 20px;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color 0.2s, background 0.2s;
+    position: relative;
+  }
+
+  .dropzone:hover, .dropzone.dragover {
+    border-color: var(--accent);
+    background: rgba(249,115,22,0.05);
+  }
+
+  .dropzone input[type=file] {
+    position: absolute; inset: 0;
+    opacity: 0; cursor: pointer; width: 100%; height: 100%;
+  }
+
+  .dropzone svg { margin-bottom: 12px; }
+
+  .dropzone .dz-title {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 4px;
+  }
+
+  .dropzone .dz-sub {
+    font-size: 0.72rem;
+    color: var(--muted);
+    font-family: var(--mono);
+  }
+
+  .dropzone.has-file {
+    border-color: var(--green);
+    background: rgba(166,227,161,0.04);
+  }
+
+  .dropzone.has-file .dz-title { color: var(--green); }
+
+  /* Parameters */
+  .param-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .param-row {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .param-row label {
+    font-size: 0.72rem;
+    color: var(--muted);
+    letter-spacing: 0.06em;
+    font-family: var(--mono);
+  }
+
+  .param-row .input-wrap {
+    display: flex;
+    align-items: center;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    overflow: hidden;
+    transition: border-color 0.2s;
+  }
+
+  .param-row .input-wrap:focus-within {
+    border-color: var(--accent);
+  }
+
+  .param-row input[type=number] {
+    flex: 1;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 0.9rem;
+    padding: 8px 10px;
+  }
+
+  .param-row .unit {
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    color: var(--dim);
+    padding: 0 10px;
+    border-left: 1px solid var(--border);
+    background: var(--panel);
+    height: 100%;
+    display: flex;
+    align-items: center;
+  }
+
+  /* Convert button */
+  .btn-convert {
+    background: var(--accent);
+    color: #000;
+    border: none;
+    border-radius: 4px;
+    padding: 13px 20px;
+    font-family: var(--sans);
+    font-size: 0.85rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: background 0.2s, transform 0.1s;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+
+  .btn-convert:hover { background: var(--accent2); }
+  .btn-convert:active { transform: scale(0.98); }
+  .btn-convert:disabled {
+    background: var(--dim);
+    color: var(--muted);
+    cursor: not-allowed;
+    transform: none;
+  }
+
+  /* Stats */
+  .stats-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .stat-card {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 10px 12px;
+  }
+
+  .stat-card .sv {
+    font-family: var(--mono);
+    font-size: 1.1rem;
+    color: var(--accent);
+    font-weight: bold;
+  }
+
+  .stat-card .sk {
+    font-size: 0.65rem;
+    color: var(--muted);
+    letter-spacing: 0.06em;
+    margin-top: 2px;
+  }
+
+  .stats-grid.hidden { display: none; }
+
+  /* ── Right panel: output ── */
+  .output-panel {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .output-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--border);
+    background: var(--panel);
+    flex-shrink: 0;
+  }
+
+  .output-toolbar span {
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    color: var(--muted);
+  }
+
+  .output-toolbar .filename {
+    color: var(--text);
+    flex: 1;
+  }
+
+  .btn-download {
+    background: transparent;
+    border: 1px solid var(--accent);
+    color: var(--accent);
+    border-radius: 4px;
+    padding: 7px 16px;
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.08em;
+    cursor: pointer;
+    transition: background 0.2s, color 0.2s;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .btn-download:hover {
+    background: var(--accent);
+    color: #000;
+  }
+
+  .btn-download:disabled {
+    border-color: var(--dim);
+    color: var(--dim);
+    cursor: not-allowed;
+  }
+  .btn-download:disabled:hover {
+    background: transparent;
+    color: var(--dim);
+  }
+
+  .output-area {
+    flex: 1;
+    overflow-y: auto;
+    padding: 20px;
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    line-height: 1.7;
+    white-space: pre;
+    color: #8899bb;
+    background: var(--bg);
+  }
+
+  /* Syntax colouring */
+  .output-area .lc-comment { color: var(--dim); }
+  .output-area .lc-mig-on  { color: var(--green); font-weight: bold; }
+  .output-area .lc-mig-off { color: var(--red);   font-weight: bold; }
+  .output-area .lc-dwell   { color: #89b4fa; }
+  .output-area .lc-travel  { color: #cba6f7; }
+  .output-area .lc-move    { color: var(--text); }
+  .output-area .lc-layer   { color: var(--accent); font-weight: bold; }
+  .output-area .lc-special { color: #f9e2af; }
+
+  .placeholder {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    gap: 12px;
+    color: var(--dim);
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    letter-spacing: 0.06em;
+  }
+
+  .placeholder svg { opacity: 0.3; }
+
+  /* Progress bar */
+  .progress-wrap {
+    height: 2px;
+    background: var(--border);
+    flex-shrink: 0;
+  }
+
+  .progress-bar {
+    height: 100%;
+    width: 0%;
+    background: var(--accent);
+    transition: width 0.1s linear;
+  }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    bottom: 28px;
+    right: 28px;
+    background: var(--green);
+    color: #000;
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    padding: 10px 18px;
+    border-radius: 4px;
+    opacity: 0;
+    transform: translateY(10px);
+    transition: opacity 0.3s, transform 0.3s;
+    pointer-events: none;
+    z-index: 999;
+  }
+
+  .toast.show {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  /* Log badge */
+  .log-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .log-entry {
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    padding: 4px 8px;
+    border-radius: 3px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .log-entry.ok   { background: rgba(166,227,161,0.08); color: var(--green); }
+  .log-entry.warn { background: rgba(249,226,175,0.08); color: #f9e2af; }
+  .log-entry.info { background: rgba(137,180,250,0.08); color: #89b4fa; }
+
+  .log-entry .dot {
+    width: 5px; height: 5px;
+    border-radius: 50%;
+    background: currentColor;
+    flex-shrink: 0;
+  }
+
+  .log-wrap.hidden { display: none; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo-mark"><span>W</span></div>
+  <div>
+    <h1>WAAM G-Code Converter</h1>
+    <p>Cura FDM → GRBL MIG / Wire-Arc Additive Manufacturing</p>
+  </div>
+</header>
+
+<main>
+  <!-- ── Sidebar ── -->
+  <aside class="sidebar">
+
+    <div>
+      <div class="section-label">Input File</div>
+      <div class="dropzone" id="dropzone">
+        <input type="file" id="fileInput" accept=".gcode,.gco,.g,.txt">
+        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" color="#6c7a9c">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>
+        </svg>
+        <div class="dz-title" id="dzTitle">Drop Cura .gcode here</div>
+        <div class="dz-sub" id="dzSub">or click to browse</div>
+      </div>
+    </div>
+
+    <div>
+      <div class="section-label">WAAM Parameters</div>
+      <div class="param-grid">
+        <div class="param-row">
+          <label>Puddle Formation Dwell</label>
+          <div class="input-wrap">
+            <input type="number" id="puddleDwell" value="800" min="0" max="9999">
+            <span class="unit">ms</span>
+          </div>
+        </div>
+        <div class="param-row">
+          <label>Crater Fill Dwell</label>
+          <div class="input-wrap">
+            <input type="number" id="craterDwell" value="300" min="0" max="9999">
+            <span class="unit">ms</span>
+          </div>
+        </div>
+        <div class="param-row">
+          <label>Interlayer Cooling</label>
+          <div class="input-wrap">
+            <input type="number" id="coolingDwell" value="2000" min="0" max="99999">
+            <span class="unit">ms</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="section-label">Conversion Log</div>
+      <div class="log-wrap hidden" id="logWrap"></div>
+      <div class="log-wrap" id="logPlaceholder">
+        <div class="log-entry info"><span class="dot"></span>Awaiting file…</div>
+      </div>
+    </div>
+
+    <div>
+      <div class="section-label">Statistics</div>
+      <div class="stats-grid hidden" id="statsGrid">
+        <div class="stat-card"><div class="sv" id="statLayers">—</div><div class="sk">LAYERS</div></div>
+        <div class="stat-card"><div class="sv" id="statLines">—</div><div class="sk">OUTPUT LINES</div></div>
+        <div class="stat-card"><div class="sv" id="statRemoved">—</div><div class="sk">CMDS REMOVED</div></div>
+        <div class="stat-card"><div class="sv" id="statAdded">—</div><div class="sk">CMDS ADDED</div></div>
+      </div>
+      <div class="stats-grid" id="statsPlaceholder">
+        <div class="stat-card"><div class="sv" style="color:var(--dim)">—</div><div class="sk">LAYERS</div></div>
+        <div class="stat-card"><div class="sv" style="color:var(--dim)">—</div><div class="sk">OUTPUT LINES</div></div>
+        <div class="stat-card"><div class="sv" style="color:var(--dim)">—</div><div class="sk">CMDS REMOVED</div></div>
+        <div class="stat-card"><div class="sv" style="color:var(--dim)">—</div><div class="sk">CMDS ADDED</div></div>
+      </div>
+    </div>
+
+    <button class="btn-convert" id="btnConvert" disabled>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/></svg>
+      Convert to WAAM G-Code
+    </button>
+
+  </aside>
+
+  <!-- ── Output panel ── -->
+  <div class="output-panel">
+    <div class="output-toolbar">
+      <span>OUTPUT</span>
+      <span class="filename" id="outFilename">—</span>
+      <button class="btn-download" id="btnDownload" disabled>
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        Download .gcode
+      </button>
+    </div>
+    <div class="progress-wrap"><div class="progress-bar" id="progressBar"></div></div>
+    <div class="output-area" id="outputArea">
+      <div class="placeholder">
+        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+        Converted G-Code will appear here
+      </div>
+    </div>
+  </div>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ── State ──────────────────────────────────────────────────────────────────
+let rawGcode = null;
+let convertedGcode = null;
+let outputFilename = 'output_WAAM.gcode';
+
+// ── DOM refs ───────────────────────────────────────────────────────────────
+const dropzone    = document.getElementById('dropzone');
+const fileInput   = document.getElementById('fileInput');
+const dzTitle     = document.getElementById('dzTitle');
+const dzSub       = document.getElementById('dzSub');
+const btnConvert  = document.getElementById('btnConvert');
+const btnDownload = document.getElementById('btnDownload');
+const outputArea  = document.getElementById('outputArea');
+const outFilename = document.getElementById('outFilename');
+const progressBar = document.getElementById('progressBar');
+const logWrap     = document.getElementById('logWrap');
+const logPlaceholder = document.getElementById('logPlaceholder');
+const statsGrid   = document.getElementById('statsGrid');
+const statsPlaceholder = document.getElementById('statsPlaceholder');
+const toast       = document.getElementById('toast');
+
+// ── File handling ──────────────────────────────────────────────────────────
+dropzone.addEventListener('dragover', e => { e.preventDefault(); dropzone.classList.add('dragover'); });
+dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
+dropzone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropzone.classList.remove('dragover');
+  const file = e.dataTransfer.files[0];
+  if (file) loadFile(file);
+});
+fileInput.addEventListener('change', () => {
+  if (fileInput.files[0]) loadFile(fileInput.files[0]);
+});
+
+function loadFile(file) {
+  const reader = new FileReader();
+  reader.onload = e => {
+    rawGcode = e.target.result;
+    const baseName = file.name.replace(/\.[^.]+$/, '');
+    outputFilename = baseName + '_WAAM.gcode';
+    outFilename.textContent = outputFilename;
+    dropzone.classList.add('has-file');
+    dzTitle.textContent = file.name;
+    dzSub.textContent = (file.size / 1024).toFixed(1) + ' KB';
+    btnConvert.disabled = false;
+    // Reset output
+    outputArea.innerHTML = '<div class="placeholder"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>Press Convert to process file</div>';
+    btnDownload.disabled = true;
+    convertedGcode = null;
+    addLog('info', `Loaded: ${file.name} (${(file.size/1024).toFixed(1)} KB)`);
+  };
+  reader.readAsText(file);
+}
+
+// ── Conversion ────────────────────────────────────────────────────────────
+btnConvert.addEventListener('click', () => {
+  if (!rawGcode) return;
+  convert();
+});
+
+function convert() {
+  const puddleMs  = parseInt(document.getElementById('puddleDwell').value)  || 800;
+  const craterMs  = parseInt(document.getElementById('craterDwell').value)   || 300;
+  const coolingMs = parseInt(document.getElementById('coolingDwell').value)  || 2000;
+
+  // Commands to strip (Marlin/FDM-specific)
+  // M104 hotend temp, M105 temp report, M109 wait for temp,
+  // M106/M107 fan, M82 absolute extrusion, M140 bed temp,
+  // G28 home, G92 E (extruder reset), M84 motor off
+  // Also strip all E parameters from G0/G1 moves
+  const stripCmdRe  = /^(M104|M105|M109|M106|M107|M82|M140|M84|M190|M117|M204|M205|M201|M203)\b/i;
+  const stripLineRe = /^G28\b/i;  // G28 = home (no homing switches)
+  const stripG92Re  = /^G92\b/i;        // extruder resets
+  // Cura metadata comments we want to KEEP in the header (all others are orphaned inline comments)
+  const keepHeaderComment = /^;(FLAVOR|TIME|Filament|Layer height|MINX|MINY|MINZ|MAXX|MAXY|MAXZ|TARGET|POSTPROCESSED|Generated|LAYER_COUNT|BUILD_PLATE|SETTING)/i;
+
+  let removedCount = 0;
+  let addedCount   = 0;
+  let layerCount   = 0;
+  let inEndScript  = false; // true after G91 (relative mode) signals FDM end-script
+
+  // 1. Split input into lines, normalise CRLF
+  const inLines = rawGcode.replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n');
+
+  // 2. First pass: split packed lines (each G/M command and each comment on own line)
+  const expanded = [];
+  for (const rawLine of inLines) {
+    // Insert newline before every G/M command preceded by space
+    let t = rawLine;
+    // Before semicolons (not at start)
+    t = t.replace(/(?<!^)(?=;)/g, '\n');
+    // Before G/M commands preceded by space
+    t = t.replace(/ (?=[GM]\d)/g, '\n');
+    const sub = t.split('\n');
+    for (const s of sub) {
+      const trimmed = s.trim();
+      if (trimmed) expanded.push(trimmed);
+    }
+  }
+
+  // 3. Second pass: filter and transform
+  const out = [];
+
+  // These are the commands whose inline comments we also want to suppress
+  // (they describe FDM actions irrelevant to WAAM)
+  const suppressCommentFor = /^(M104|M105|M109|M106|M107|M82|M140|M84|M190|M117|M204|M205|M201|M203|G28|G92)\b/i;
+
+  // Header comments: all leading semicolon-only lines before the first real motion/WAAM command
+  // We also skip the Marlin preamble commands (temp, home, extrude prime) in the header region
+  // and only end the header once we hit ;LAYER_COUNT or ;LAYER:0
+  let headerDone = false;
+  let g90Inserted = false;
+  // Track whether the previous line was stripped, so orphaned solo comments are also dropped
+  let prevLineStripped = false;
+
+  for (let i = 0; i < expanded.length; i++) {
+    const line = expanded[i];
+    const cmdPart = line.split(';')[0].trim();
+    const cmdUpper = cmdPart.toUpperCase();
+    const isCommentOnly = cmdPart === '' && line.startsWith(';');
+
+    // ── Header region: everything before ;LAYER_COUNT ──
+    if (!headerDone) {
+      if (/^;LAYER_COUNT:/.test(line)) {
+        // End of header — insert G90 now, then emit this line
+        if (!g90Inserted) {
+          out.push('G90 ; Absolute positioning mode');
+          addedCount++;
+          g90Inserted = true;
+        }
+        headerDone = true;
+        out.push(line);
+        prevLineStripped = false;
+        continue;
+      }
+      // In the header: keep only recognised Cura metadata comment lines,
+      // silently drop all commands and orphaned inline comments
+      if (isCommentOnly && keepHeaderComment.test(line)) {
+        out.push(line);
+      } else if (!isCommentOnly) {
+        removedCount++; // command in preamble — strip
+      }
+      // orphaned inline comments in header are simply skipped (no increment needed)
+      prevLineStripped = false;
+      continue;
+    }
+
+    // ── Once we hit ;End of Gcode, stop ──
+    if (/^;End of Gcode/i.test(line)) break;
+
+    // ── G91 signals the FDM end-script — suppress everything from here ──
+    if (/^G91\b/i.test(cmdUpper)) { inEndScript = true; removedCount++; continue; }
+    if (inEndScript) { removedCount++; continue; }
+
+    // ── Strip commands ──
+    if (stripCmdRe.test(cmdUpper) || stripLineRe.test(cmdUpper)) {
+      removedCount++;
+      prevLineStripped = true;
+      continue;
+    }
+
+    // Strip G92 (extruder resets — not needed without extruder)
+    if (stripG92Re.test(cmdUpper)) {
+      removedCount++;
+      prevLineStripped = true;
+      continue;
+    }
+
+    // ── Drop orphaned inline comments left behind by stripped commands ──
+    // If a line is comment-only AND the previous line was stripped, it's an orphan
+    if (isCommentOnly && prevLineStripped) {
+      removedCount++;
+      // don't update prevLineStripped — chain of orphans should all be dropped
+      continue;
+    }
+
+    // ── Layer boundary detection ──
+    // Detect ;LAYER:N comment to inject WAAM layer-end sequence BEFORE and layer-start AFTER
+    if (/^;LAYER:\d+/.test(line)) {
+      const layerNum = parseInt(line.match(/;LAYER:(\d+)/)[1]);
+
+      // If not layer 0, inject end-of-previous-layer sequence
+      if (layerNum > 0) {
+        out.push('G4 P' + craterMs + ' ; crater fill dwell (' + craterMs + 'ms)');
+        out.push('M3 ; MIG OFF');
+        out.push('G4 P' + coolingMs + ' ; interlayer cooling (' + (coolingMs/1000).toFixed(1) + 's)');
+        addedCount += 3;
+      }
+
+      out.push(line);
+      layerCount = layerNum + 1;
+
+      // Inject layer-start sequence
+      out.push('M5 ; MIG ON (layer start)');
+      out.push('G4 P' + puddleMs + ' ; puddle formation dwell (' + puddleMs + 'ms)');
+      addedCount += 2;
+      prevLineStripped = false;
+      continue;
+    }
+
+    // ── Remove E parameters from G0/G1 moves ──
+    if (/^G[01]\b/i.test(cmdUpper)) {
+      // Strip E... parameter
+      const cleaned = cmdPart.replace(/\bE-?[\d.]+/gi, '').replace(/\s{2,}/g, ' ').trim();
+      // Reconstruct with comment if original had one
+      const commentIdx = line.indexOf(';');
+      const comment = commentIdx >= 0 ? ' ' + line.slice(commentIdx) : '';
+      const newLine = cleaned + comment;
+      // If line became just G0 or G1 with no params and no useful content, skip
+      if (/^G[01]\s*$/.test(cleaned) && !comment) { removedCount++; prevLineStripped = true; continue; }
+      out.push(newLine);
+      prevLineStripped = false;
+      continue;
+    }
+
+    // ── Pass through everything else ──
+    prevLineStripped = false;
+    out.push(line);
+  }
+
+  // Inject final layer-end sequence (after last layer)
+  out.push('G4 P' + craterMs + ' ; crater fill dwell (' + craterMs + 'ms)');
+  out.push('M3 ; MIG OFF');
+  addedCount += 2;
+
+  // Store result
+  convertedGcode = out.join('\n') + '\n';
+
+  // Update stats
+  document.getElementById('statLayers').textContent  = layerCount;
+  document.getElementById('statLines').textContent   = out.length.toLocaleString();
+  document.getElementById('statRemoved').textContent = removedCount;
+  document.getElementById('statAdded').textContent   = addedCount;
+  statsGrid.classList.remove('hidden');
+  statsPlaceholder.classList.add('hidden');
+
+  // Log
+  logPlaceholder.classList.add('hidden');
+  logWrap.classList.remove('hidden');
+  addLog('ok',   `G90 inserted after header`);
+  addLog('ok',   `${removedCount} FDM-specific commands removed`);
+  addLog('ok',   `${addedCount} WAAM commands injected`);
+  addLog('ok',   `${layerCount} layers processed`);
+  addLog('warn', `Verify travel speeds before first run`);
+
+  // Render with syntax highlighting (cap at 3000 lines for perf)
+  renderOutput(out);
+
+  btnDownload.disabled = false;
+  showToast('✓ Conversion complete');
+}
+
+function renderOutput(lines) {
+  progressBar.style.width = '60%';
+  // Syntax highlight
+  const display = lines.slice(0, 4000);
+  const html = display.map(line => {
+    const esc = line.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    if (/^;LAYER:/i.test(line))             return `<span class="lc-layer">${esc}</span>`;
+    if (/^;/.test(line))                     return `<span class="lc-comment">${esc}</span>`;
+    if (/^M5\b/i.test(line))                return `<span class="lc-mig-on">${esc}</span>`;
+    if (/^M3\b/i.test(line))                return `<span class="lc-mig-off">${esc}</span>`;
+    if (/^G4\b/i.test(line))                return `<span class="lc-dwell">${esc}</span>`;
+    if (/^G0\b/i.test(line))                return `<span class="lc-travel">${esc}</span>`;
+    if (/^G[19][012]?\b/i.test(line))       return `<span class="lc-move">${esc}</span>`;
+    if (/^G90\b/i.test(line))               return `<span class="lc-special">${esc}</span>`;
+    return `<span class="lc-move">${esc}</span>`;
+  }).join('\n');
+
+  const truncNote = lines.length > 4000
+    ? `\n<span class="lc-comment">; ... ${(lines.length - 4000).toLocaleString()} more lines (download for full file) ...</span>`
+    : '';
+
+  outputArea.innerHTML = html + truncNote;
+  progressBar.style.width = '100%';
+  setTimeout(() => { progressBar.style.width = '0%'; }, 600);
+}
+
+// ── Download ───────────────────────────────────────────────────────────────
+btnDownload.addEventListener('click', () => {
+  if (!convertedGcode) return;
+  const blob = new Blob([convertedGcode], { type: 'text/plain' });
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  a.href     = url;
+  a.download = outputFilename;
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast('↓ Download started');
+});
+
+// ── Helpers ────────────────────────────────────────────────────────────────
+function addLog(type, msg) {
+  const el = document.createElement('div');
+  el.className = 'log-entry ' + type;
+  el.innerHTML = `<span class="dot"></span>${msg}`;
+  logWrap.appendChild(el);
+}
+
+function showToast(msg) {
+  toast.textContent = msg;
+  toast.classList.add('show');
+  setTimeout(() => toast.classList.remove('show'), 2500);
+}
+</script>
+</body>
+</html>
